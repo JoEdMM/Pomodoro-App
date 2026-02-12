@@ -79,7 +79,7 @@ export default function App() {
           }
           return prevTime - 1;
         });
-      }, 10); // CORREGIDO: antes estaba en 1 ms, ahora 1000 ms = 1 segundo
+      }, 1000); // CORREGIDO: antes estaba en 1 ms, ahora 1000 ms = 1 segundo
     }
 
     // Limpieza al desmontar o al cambiar `isActive`
@@ -90,24 +90,56 @@ export default function App() {
   }, [isActive]);
 
   // Start / Stop
-  const handleStartStop = async () => {
-    if (isActive) {
-      stopSound();
-      setIsActive(false);
-      clearInterval(intervalRef.current);
-    } else {
-      setIsActive(true);
-    }
-  };
-
-  // Cambio de modo: Pomodoro / Short / Long
-  const handleModeChange = (mode) => {
-    setCurrentTime(mode);
-    setTime(timeConfig[mode]);
+ const handleStartStop = async () => {
+  if (isActive) {
+    // Si se detiene, cancela la notificación programada
+    await Notifications.cancelAllScheduledNotificationsAsync();
     setIsActive(false);
-    stopSound();
-    clearInterval(intervalRef.current);
-  };
+  } else {
+    setIsActive(true);
+
+    let seconds = timeConfig[currentTime]; // tiempo según modo
+
+    let title = "";
+    let body = "";
+
+    switch (currentTime) {
+      case "pomodoro":
+        title = "⏰ ¡Tiempo terminado!";
+        body = "Tu sesión Pomodoro ha finalizado. ¡Toma un descanso!";
+        break;
+      case "short":
+        title = "🧘‍♂️ Descanso terminado";
+        body = "Tu descanso corto ha terminado. ¡Hora de volver!";
+        break;
+      case "long":
+        title = "😴 Descanso largo finalizado";
+        body = "Tu descanso largo ha terminado. ¡Vamos con otra sesión!";
+        break;
+    }
+
+    await Notifications.scheduleNotificationAsync({
+      content: { title, body },
+      trigger: { seconds }, // esto permite que llegue incluso en segundo plano
+    });
+  }
+};
+
+
+  const handleModeChange = async (mode) => {
+  // Detener el temporizador y sonido
+  clearInterval(intervalRef.current);
+  stopSound();
+
+  // Cancelar todas las notificaciones programadas
+  await Notifications.cancelAllScheduledNotificationsAsync();
+
+  // Cambiar estado al nuevo modo
+  setIsActive(false);
+  setCurrentTime(mode);
+  setTime(timeConfig[mode]);
+};
+
 
   // Reproducir sonido en loop
   const playSoundLoop = async () => {
